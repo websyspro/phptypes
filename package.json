@@ -1,0 +1,50 @@
+{
+  "name": "tphp",
+  "displayName": "tphp",
+  "description": "PHP com tipos no estilo do TypeScript, compilado para PHP vanilla.",
+  "version": "0.6.0",
+  "publisher": "tphp",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages"],
+  "main": "./vscode/extension.js",
+  "activationEvents": ["onLanguage:tphp"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "tphp",
+        "aliases": ["tphp"],
+        "extensions": [".tphp"],
+        "configuration": "./vscode/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tphp",
+        "scopeName": "text.html.tphp",
+        "path": "./vscode/tphp.tmLanguage.json",
+        "embeddedLanguages": { "text.html": "html", "source.php": "tphp" }
+      }
+    ],
+    "commands": [
+      { "command": "tphp.reiniciar", "title": "Reiniciar servidor", "category": "tphp" }
+    ],
+    "configuration": {
+      "title": "tphp",
+      "properties": {
+        "tphp.php": {
+          "type": "string",
+          "default": "php",
+          "scope": "machine",
+          "description": "Caminho do executável do PHP (8.1 ou mais novo)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "php testes/sugestoes.php && php testes/renomear.php && php testes/servidor.php && php testes/tipos.php && php testes/incompleto.php && php testes/exemplos.php"
+  }
+}

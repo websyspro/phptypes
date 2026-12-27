@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+enum Situacao: string
+{
+    case Ativo = 'ativo';
+    case Inativo = 'inativo';
+}
+
+class Item
+{
+    public function __construct(
+        public $nome: string,
+        public $preco: float,
+        public $situacao: Situacao = Situacao::Ativo,
+        public $criadoEm: ?DateTimeImmutable = null,
+    ) {}
+}
+
+class Lista
+{
+    private $itens: Item[] = [];
+
+    public function adicionar(Item ...$novos): static
+    {
+        $this->itens = [...$this->itens, ...$novos];
+
+        return $this;
+    }
+
+    public function ativos(): Item[]
+    {
+        return array_filter($this->itens, $i => $i->situacao === Situacao::Ativo);
+    }
+
+    public function maisBarato(): ?Item
+    {
+        $ordenados: Item[] = $this->itens;
+        usort($ordenados, ($a, $b) => $a->preco <=> $b->preco);
+
+        return $ordenados[0] ?? null;
+    }
+}
+
+$lista: Lista = new Lista();
+$lista->adicionar(
+    new Item('Item A', 30, criadoEm: new DateTimeImmutable('2020-01-01')),
+    new Item('Item B', 10, Situacao::Inativo),
+    new Item('Item C', 20),
+);
+
+// $item já é Item, porque ativos() devolve Item[]
+foreach ($lista->ativos() as $item) {
+    echo $item->nome, ' ', $item->criadoEm?->format('Y') ?? 'sem data', PHP_EOL;
+}
+
+// Pode ser null: use ?->
+echo 'Mais barato: ', $lista->maisBarato()?->nome, PHP_EOL;

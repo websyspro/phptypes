@@ -1,0 +1,11 @@
+# O que o Composer não baixa: só serve para o editor e para desenvolver o tphp.
+/.gitattributes  export-ignore
+/.gitignore      export-ignore
+/.vscode         export-ignore
+/vscode          export-ignore
+/testes          export-ignore
+/empacotar.php   export-ignore
+/package.json    export-ignore
+/tphp-server     export-ignore
+*.vsix           export-ignore
+/tphp            text eol=lf

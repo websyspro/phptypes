@@ -1,0 +1,203 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * tphp: compila PHP tipado (.tphp) para PHP vanilla (.php).
+ *
+ * Uso: php tphp <arquivo.tphp> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]
+ *      php tphp <pasta> [--ignorar-tipos] [--saida=<pasta>]
+ *      php tphp --build [pasta] [--ignorar-tipos]
+ *
+ * Com erro de sintaxe ou de tipo, mostra os erros, não gera nada e sai com código 1.
+ * --ignorar-tipos gera mesmo com erros de tipo.
+ * --projeto diz de onde ler as outras classes; sem ele, vale a pasta mais próxima com composer.json.
+ * --build monta a pasta dist do projeto, pronta para enviar; sem a pasta, vale a atual.
+ * --saida põe os .php em outra pasta, com as mesmas subpastas do projeto; com um arquivo só, precisa do --projeto.
+ */
+
+declare(strict_types=1);
+
+foreach (['Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Dist'] as $classe) {
+    require __DIR__ . "/src/$classe.php";
+}
+
+const USO = 'Uso: php tphp <arquivo.tphp | pasta> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]' . PHP_EOL
+    . '     php tphp --build [pasta] [--ignorar-tipos]';
+
+function falhar(string $mensagem): never
+{
+    fwrite(STDERR, $mensagem . PHP_EOL);
+    exit(1);
+}
+
+/** Pasta do projeto: a mais próxima com composer.json, package.json ou .git. */
+function pastaDoProjeto(string $arquivo): ?string
+{
+    // Um package.json perdido na pasta do usuário não faz dela um projeto: seriam milhares de arquivos.
+    $casa = realpath((string) (getenv('USERPROFILE') ?: getenv('HOME')));
+    for ($pasta = dirname($arquivo); $pasta !== $casa; $pasta = dirname($pasta)) {
+        foreach (['composer.json', 'package.json', '.git'] as $marca) {
+            if (file_exists("$pasta/$marca")) {
+                return $pasta;
+            }
+        }
+        if ($pasta === dirname($pasta)) {
+            return null;
+        }
+    }
+
+    return null;
+}
+
+/** Lê as classes em volta do arquivo, para conferir os tipos. */
+function projetoDe(string $arquivo, ?string $pasta): Projeto
+{
+    $projeto = new Projeto();
+    $pasta ??= pastaDoProjeto($arquivo);
+    // Arquivo solto: só os vizinhos. A pasta pode ser a Área de Trabalho, com milhares de arquivos.
+    $projeto->lerPasta($pasta ?? dirname($arquivo), $pasta !== null);
+
+    return $projeto;
+}
+
+/**
+ * @param ?Projeto $projeto null para não conferir os tipos
+ * @return array{string, string[]} o PHP gerado e os erros, como "arquivo:linha: mensagem"
+ */
+function compilar(string $entrada, ?Projeto $projeto): array
+{
+    $fonte = file_get_contents($entrada);
+    if ($fonte === false) {
+        return ['', ["Não foi possível ler: $entrada"]];
+    }
+    try {
+        $php = (new Compilador($fonte))->compilar();
+    } catch (ErroDeCompilacao $e) {
+        return ['', ["$entrada:$e->linha: {$e->getMessage()}"]];
+    }
+    if ($projeto === null) {
+        return [$php, []];
+    }
+
+    $escopo = new Escopo($fonte);
+    $declaracoes = new Declaracoes($escopo);
+    $projeto->atualizar(realpath($entrada), $declaracoes);
+
+    return [$php, array_map(
+        fn (array $e) => sprintf('%s:%d: %s', $entrada, substr_count($fonte, "\n", 0, $e['de']) + 1, $e['mensagem']),
+        (new Checagem($escopo, $declaracoes, $projeto))->erros(),
+    )];
+}
+
+/** @param ?string $base pasta do projeto, que $destino repete; null para gerar ao lado */
+function saidaDe(string $entrada, ?string $base = null, ?string $destino = null): string
+{
+    $saida = preg_replace('/\.[^.\/\\\\]+$/', '', $entrada) . '.php';
+
+    return $destino === null ? $saida : $destino . DIRECTORY_SEPARATOR . ltrim(substr($saida, strlen($base)), '\\/');
+}
+
+/** Tira a opção dos argumentos e devolve o valor dela. */
+function opcao(array &$argumentos, string $nome): ?string
+{
+    foreach ($argumentos as $i => $a) {
+        if (str_starts_with($a, "$nome=")) {
+            array_splice($argumentos, $i, 1);
+
+            return substr($a, strlen($nome) + 1);
+        }
+    }
+
+    return null;
+}
+
+$argumentos = array_slice($argv, 1);
+$ignorarTipos = in_array('--ignorar-tipos', $argumentos, true);
+$build = in_array('--build', $argumentos, true);
+$argumentos = array_values(array_diff($argumentos, ['--ignorar-tipos', '--build']));
+$destino = opcao($argumentos, '--saida');
+$projetoDado = opcao($argumentos, '--projeto');
+$pastaDada = $projetoDado === null ? null : realpath($projetoDado);
+if ($pastaDada === false || ($pastaDada !== null && !is_dir($pastaDada))) {
+    falhar("Pasta não encontrada: $projetoDado");
+}
+if ($build && $argumentos === []) {
+    $argumentos = ['.'];
+}
+if ($argumentos === [] || count($argumentos) > 2 || str_starts_with($argumentos[0], '-')) {
+    falhar(USO);
+}
+
+$entrada = $argumentos[0];
+$dist = null;
+if ($build) {
+    if (!is_dir($entrada) || $destino !== null || $projetoDado !== null) {
+        falhar(USO);
+    }
+    $dist = new Dist(realpath($entrada));
+    $destino = $dist->pasta;
+    try {
+        $dist->conferir();
+    } catch (RuntimeException $e) {
+        falhar($e->getMessage());
+    }
+}
+if (is_dir($entrada)) {
+    if (isset($argumentos[1])) {
+        falhar('Com uma pasta, cada .php é gerado ao lado do seu .tphp. Para outro lugar, use --saida=<pasta>.');
+    }
+    $base = realpath($entrada);
+    $projeto = new Projeto();
+    $projeto->lerPasta(realpath($entrada));
+    $arquivos = array_filter(
+        iterator_to_array($projeto->percorrer(realpath($entrada)), false),
+        fn (string $a) => str_ends_with(strtolower($a), '.tphp'),
+    );
+    $saidas = array_combine($arquivos, array_map(fn (string $a) => saidaDe($a, $base, $destino), $arquivos));
+} elseif (is_file($entrada)) {
+    if ($destino !== null && ($pastaDada === null || !str_starts_with(realpath($entrada), $pastaDada . DIRECTORY_SEPARATOR))) {
+        falhar('Com --saida, diga a pasta do projeto em que o arquivo está: --projeto=<pasta>.');
+    }
+    $saidas = [$entrada => $argumentos[1] ?? ($destino === null ? saidaDe($entrada) : saidaDe(realpath($entrada), $pastaDada, $destino))];
+    if (realpath($saidas[$entrada]) === realpath($entrada)) {
+        falhar('A saída seria o próprio arquivo de entrada. Use a extensão .tphp ou informe outra saída.');
+    }
+    $projeto = $ignorarTipos ? null : projetoDe(realpath($entrada), $pastaDada);
+} else {
+    falhar("Arquivo não encontrado: $entrada");
+}
+
+// Primeiro compila tudo: nada é gravado quando há erro.
+$gerados = $erros = [];
+foreach ($saidas as $arquivo => $saida) {
+    [$gerados[$saida], $novos] = compilar($arquivo, $ignorarTipos ? null : $projeto);
+    array_push($erros, ...$novos);
+}
+if ($erros !== []) {
+    $total = count($erros) === 1 ? '1 erro' : count($erros) . ' erros';
+    $motivo = $build ? 'A dist não foi gerada.' : (count($saidas) === 1 ? 'O arquivo ' . reset($saidas) . ' não foi gerado.' : 'Nenhum arquivo foi gerado.');
+    falhar(implode(PHP_EOL, $erros) . PHP_EOL . PHP_EOL . "$total. $motivo");
+}
+
+if ($dist !== null) {
+    try {
+        $total = $dist->gravar($gerados);
+    } catch (RuntimeException $e) {
+        falhar($e->getMessage());
+    }
+    foreach ($saidas as $arquivo => $saida) {
+        echo "$arquivo -> $saida", PHP_EOL;
+    }
+    echo "dist pronta, com $total ", $total === 1 ? 'arquivo' : 'arquivos', ": $dist->pasta", PHP_EOL;
+    exit(0);
+}
+
+foreach ($saidas as $arquivo => $saida) {
+    if (!is_dir(dirname($saida))) {
+        mkdir(dirname($saida), recursive: true);
+    }
+    if (file_put_contents($saida, $gerados[$saida]) === false) {
+        falhar("Não foi possível gravar: $saida");
+    }
+    echo "$arquivo -> $saida", PHP_EOL;
+}

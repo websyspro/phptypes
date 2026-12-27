@@ -1,0 +1,41 @@
+{
+  "name": "tphp",
+  "scopeName": "text.html.tphp",
+  "injections": {
+    "L:source.php - (string | comment)": {
+      "patterns": [
+        {
+          "comment": "$x: Tipo, menos em \"case $x:\" e no ternário \"? $x : y\"",
+          "match": "(?<!\\?)(?<!\\?\\s)(?<!case\\s)((\\$)[A-Za-z_]\\w*)\\s*(:)(?!:)\\s*([?(\\\\A-Za-z_](?:[\\w\\\\|&?()\\s]|\\[\\s*\\])*?)(?=\\s*(?:=(?![=>])|,|\\)|$))",
+          "captures": {
+            "1": { "name": "variable.other.php" },
+            "2": { "name": "punctuation.definition.variable.php" },
+            "3": { "name": "punctuation.separator.type.tphp" },
+            "4": {
+              "patterns": [
+                {
+                  "match": "(?i)\\b(int|float|string|bool|array|mixed|object|iterable|callable|null|void|never|self|static|parent|true|false)\\b",
+                  "name": "keyword.other.type.php"
+                },
+                { "match": "[A-Za-z_\\\\][\\w\\\\]*", "name": "support.class.php" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "patterns": [
+    { "begin": "\\A#!", "end": "$", "name": "comment.line.shebang.php" },
+    {
+      "begin": "<\\?(?i:php|=)?",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.php" } },
+      "end": "(\\?)>",
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.php" } },
+      "name": "meta.embedded.block.php",
+      "contentName": "source.php",
+      "patterns": [{ "include": "source.php" }]
+    },
+    { "include": "text.html.basic" }
+  ]
+}

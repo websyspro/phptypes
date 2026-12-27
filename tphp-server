@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * tphp-server: Language Server do tphp.
+ *
+ * Quem abre é o editor. As mensagens (LSP, em JSON) chegam por stdin e saem por stdout.
+ */
+
+declare(strict_types=1);
+
+// stdout é só do protocolo: qualquer aviso do PHP vai para stderr.
+ini_set('display_errors', 'stderr');
+ini_set('html_errors', '0');
+
+ini_set('memory_limit', '1G');
+
+foreach (['Setas', 'Compilador', 'Sintaxe', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Referencias', 'Sugestoes', 'Servidor'] as $classe) {
+    require __DIR__ . "/src/$classe.php";
+}
+
+exit((new Servidor(STDIN, STDOUT))->rodar());

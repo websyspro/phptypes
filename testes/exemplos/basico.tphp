@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+// Variáveis com tipo
+$nome: string = 'Produto A';
+$precos: float[] = [10.0, 20.0, 30.0];
+
+// Funções curtas, sem "fn"
+$dobrados: float[] = array_map($p => $p * 2, $precos);
+$total = array_reduce($precos, ($soma, $p) => $soma + $p, 0);
+
+echo $nome, PHP_EOL;
+echo 'Dobro: ', implode(', ', $dobrados), PHP_EOL;
+echo 'Total: ', $total, PHP_EOL;
+
+// Funções guardadas em um array
+$contas = ['dobro' => $n => $n * 2, 'metade' => $n => $n / 2];
+echo 'Metade: ', $contas['metade']($total), PHP_EOL;
