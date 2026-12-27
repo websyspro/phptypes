@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-const CONTEUDO = ['package.json', 'README.md', 'tphp', 'tphp-server', 'src/*.php', 'vscode/*'];
+const CONTEUDO = ['package.json', 'README.md', 'php-type', 'php-type-server', 'src/*.php', 'vscode/*'];
 
 chdir(__DIR__);
 $pacote = json_decode(file_get_contents('package.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -40,8 +40,8 @@ $tipos = <<<XML
       <Default Extension="php" ContentType="text/plain"/>
       <Default Extension="md" ContentType="text/markdown"/>
       <Default Extension="vsixmanifest" ContentType="text/xml"/>
-      <Override PartName="/extension/tphp" ContentType="text/plain"/>
-      <Override PartName="/extension/tphp-server" ContentType="text/plain"/>
+      <Override PartName="/extension/php-type" ContentType="text/plain"/>
+      <Override PartName="/extension/php-type-server" ContentType="text/plain"/>
     </Types>
     XML;
 

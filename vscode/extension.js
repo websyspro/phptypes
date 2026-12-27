@@ -57,7 +57,7 @@ async function deactivate() {
 
 function iniciar() {
     const php = vscode.workspace.getConfiguration('tphp').get('php') || 'php';
-    cliente = new Cliente(php, path.join(RAIZ, 'tphp-server'), {
+    cliente = new Cliente(php, path.join(RAIZ, 'php-type-server'), {
         cwd: RAIZ,
         aoNotificar: (metodo, params) => {
             if (metodo === 'textDocument/publishDiagnostics') {

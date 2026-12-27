@@ -22,7 +22,7 @@ function conferir(string $caso, mixed $esperado, mixed $obtido): void
 /** @param list<array> $mensagens a última é um pedido; devolve a resposta dele */
 function conversar(array $mensagens): array
 {
-    $p = proc_open([PHP_BINARY, '-d', 'display_startup_errors=0', dirname(__DIR__) . '/tphp-server'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $canos);
+    $p = proc_open([PHP_BINARY, '-d', 'display_startup_errors=0', dirname(__DIR__) . '/php-type-server'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $canos);
     foreach ($mensagens as $m) {
         $json = json_encode(['jsonrpc' => '2.0'] + $m);
         fwrite($canos[0], 'Content-Length: ' . strlen($json) . "\r\n\r\n$json");
@@ -215,7 +215,7 @@ $rodar = function (array $textos, string $modelo) use (&$pasta): string {
         }
     }
     $php = escapeshellarg(PHP_BINARY) . ' -d display_startup_errors=0 ';
-    exec($php . escapeshellarg(dirname(__DIR__) . '/tphp') . ' ' . escapeshellarg($pasta) . ' 2>&1', $s, $codigo);
+    exec($php . escapeshellarg(dirname(__DIR__) . '/php-type') . ' ' . escapeshellarg($pasta) . ' 2>&1', $s, $codigo);
 
     return $codigo !== 0 ? implode("\n", $s) : (string) shell_exec($php . escapeshellarg("$pasta/public/index.php") . ' 2>&1');
 };

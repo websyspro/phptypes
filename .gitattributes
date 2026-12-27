@@ -6,6 +6,6 @@
 /testes          export-ignore
 /empacotar.php   export-ignore
 /package.json    export-ignore
-/tphp-server     export-ignore
+/php-type-server export-ignore
 *.vsix           export-ignore
-/tphp            text eol=lf
+/php-type        text eol=lf

@@ -15,5 +15,5 @@
     "ext-json": "*",
     "ext-tokenizer": "*"
   },
-  "bin": ["tphp"]
+  "bin": ["php-type"]
 }

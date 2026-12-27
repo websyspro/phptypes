@@ -4,9 +4,9 @@
 /**
  * tphp: compila PHP tipado (.tphp) para PHP vanilla (.php).
  *
- * Uso: php tphp <arquivo.tphp> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]
- *      php tphp <pasta> [--ignorar-tipos] [--saida=<pasta>]
- *      php tphp --build [pasta] [--ignorar-tipos]
+ * Uso: php php-type <arquivo.tphp> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]
+ *      php php-type <pasta> [--ignorar-tipos] [--saida=<pasta>]
+ *      php php-type --build [pasta] [--ignorar-tipos]
  *
  * Com erro de sintaxe ou de tipo, mostra os erros, não gera nada e sai com código 1.
  * --ignorar-tipos gera mesmo com erros de tipo.
@@ -21,8 +21,8 @@ foreach (['Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'V
     require __DIR__ . "/src/$classe.php";
 }
 
-const USO = 'Uso: php tphp <arquivo.tphp | pasta> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]' . PHP_EOL
-    . '     php tphp --build [pasta] [--ignorar-tipos]';
+const USO = 'Uso: php php-type <arquivo.tphp | pasta> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]' . PHP_EOL
+    . '     php php-type --build [pasta] [--ignorar-tipos]';
 
 function falhar(string $mensagem): never
 {

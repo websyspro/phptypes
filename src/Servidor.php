@@ -76,7 +76,7 @@ final class Servidor
                             'filters' => [['pattern' => ['glob' => '**/*.{tphp,php}', 'matches' => 'file']]],
                         ]]],
                     ],
-                    'serverInfo' => ['name' => 'tphp-server'],
+                    'serverInfo' => ['name' => 'php-type-server'],
                 ];
             case 'initialized':
                 foreach (array_filter($this->pastas) as $pasta) {

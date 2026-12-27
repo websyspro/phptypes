@@ -25,7 +25,7 @@ foreach ($arquivos as $nome => $conteudo) {
 }
 $uri = fn (string $nome): string => 'file:///' . implode('/', array_map(rawurlencode(...), explode('/', ltrim("$pasta/$nome", '/'))));
 
-$processo = proc_open([PHP_BINARY, '-d', 'display_startup_errors=0', dirname(__DIR__) . '/tphp-server'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $canos);
+$processo = proc_open([PHP_BINARY, '-d', 'display_startup_errors=0', dirname(__DIR__) . '/php-type-server'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $canos);
 $falhas = 0;
 
 function enviar(array $m): void

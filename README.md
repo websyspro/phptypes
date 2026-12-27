@@ -20,9 +20,9 @@ composer require --dev websyspro/phptypes
 
 | Comando | O que faz |
 |---|---|
-| `php vendor/bin/tphp src/Cliente.tphp` | Compila um arquivo |
-| `php vendor/bin/tphp src` | Compila todos os `.tphp` de uma pasta |
-| `php vendor/bin/tphp --build` | Monta a pasta `dist` do projeto, pronta para enviar |
+| `php vendor/bin/php-type src/Cliente.tphp` | Compila um arquivo |
+| `php vendor/bin/php-type src` | Compila todos os `.tphp` de uma pasta |
+| `php vendor/bin/php-type --build` | Monta a pasta `dist` do projeto, pronta para enviar |
 
 A `dist` leva os `.php`, os `composer.*`, o CSS, as imagens e o resto que o projeto usa. Ficam de fora os `.tphp`, o `tphp.json`, o `vendor`,
 os arquivos com senhas, como `.env`, e os de ferramentas, como `.github`. Com erro, ela fica como estava. Em um site, monte o `vendor` nela:
@@ -42,8 +42,8 @@ F2 em cima de uma classe troca o nome dela no projeto todo, e o do arquivo, se f
 ## Todas as opções
 
 ```
-php tphp --build [pasta] [--ignorar-tipos]
-php tphp arquivo.tphp [saida.php] [--ignorar-tipos] [--projeto=pasta] [--saida=pasta]
+php php-type --build [pasta] [--ignorar-tipos]
+php php-type arquivo.tphp [saida.php] [--ignorar-tipos] [--projeto=pasta] [--saida=pasta]
 ```
 
 As outras classes vêm da pasta mais próxima com `composer.json`, `package.json` ou `.git`, ou da indicada em `--projeto`.

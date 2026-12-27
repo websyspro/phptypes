@@ -2,11 +2,11 @@
 
 const { spawn } = require('child_process');
 
-/** Conversa com o tphp-server por stdin/stdout, no formato do Language Server Protocol. */
+/** Conversa com o php-type-server por stdin/stdout, no formato do Language Server Protocol. */
 class Cliente {
     /**
      * @param {string} php executável do PHP
-     * @param {string} servidor caminho do tphp-server
+     * @param {string} servidor caminho do php-type-server
      * @param {{ cwd: string, aoNotificar: Function, aoRegistrar: Function, aoCair: Function }} opcoes
      */
     constructor(php, servidor, opcoes) {

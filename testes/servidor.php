@@ -1,11 +1,11 @@
 <?php
 
-/** Abre o tphp-server de verdade e conversa com ele como um editor. Uso: php testes/servidor.php */
+/** Abre o php-type-server de verdade e conversa com ele como um editor. Uso: php testes/servidor.php */
 
 declare(strict_types=1);
 
 $processo = proc_open(
-    [PHP_BINARY, dirname(__DIR__) . '/tphp-server'],
+    [PHP_BINARY, dirname(__DIR__) . '/php-type-server'],
     [['pipe', 'r'], ['pipe', 'w'], STDERR],
     $canos,
 );

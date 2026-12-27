@@ -2,7 +2,7 @@
 <?php
 
 /**
- * tphp-server: Language Server do tphp.
+ * php-type-server: Language Server do tphp.
  *
  * Quem abre é o editor. As mensagens (LSP, em JSON) chegam por stdin e saem por stdout.
  */

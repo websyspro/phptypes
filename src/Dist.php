@@ -30,7 +30,7 @@ final class Dist
         $serve = is_dir($this->pasta) && !is_link($this->pasta)
             && (is_file("$this->pasta/" . self::REGISTRO) || count(scandir($this->pasta)) === 2);
         if ($existe && !$serve) {
-            throw new RuntimeException('Já existe uma pasta dist que não foi feita pelo tphp. Nada foi mudado. Troque o nome dela e tente de novo.');
+            throw new RuntimeException('Já existe uma pasta dist que não foi feita pelo php-type. Nada foi mudado. Troque o nome dela e tente de novo.');
         }
     }
 
