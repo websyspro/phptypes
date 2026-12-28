@@ -265,7 +265,13 @@ conferir('.php: falta ; na linha de cima', ["2: $falta"], $erros("<?php\n\$a = 1
 conferir('.php: falta ; antes de }', ["3: $falta"], $erros("<?php\nfunction f() {\n    return 1\n}\n"));
 conferir('.php: falta ; com outro erro depois', ["2: $falta"], $erros("<?php\n\$a = 1\n\$b = 2;\n\$c ==== 1;\n"));
 conferir('.php: falta ; na última linha', ["2: $falta"], $erros("<?php\n\$a = 1"));
-conferir('.php: outro erro não vira falta de ;', ['4: syntax error, unexpected variable "$b", expecting ")"'], $erros("<?php\n\$a = foo(\n    1\n    \$b);\n"));
+$virgula = "falta ',' no fim da linha";
+conferir('.php: falta , entre argumentos', ["3: $virgula"], $erros("<?php\n\$a = foo(\n    1\n    \$b);\n"));
+conferir('.php: falta , entre parâmetros', ["4: $virgula"], $erros("<?php\nclass A {\n    function f(\n        bool \$x = true // nota\n        array \$y = []\n    ) {}\n}\n"));
+conferir('.php: falta de ) não vira falta de ,', ['3: syntax error, unexpected token ";", expecting ")"'], $erros("<?php\n\$a = foo(1\n;\n"));
+conferir('.php: falta de ) com mais código não vira falta de ,', false, str_contains($erros("<?php\n\$a = foo(1\n\$b = 2;\n")[0], $virgula));
+conferir('.php: ; sobrando depois do método', ['3: syntax error, unexpected token ";", expecting "function"'], $erros("<?php\nclass A {\n    function f() {};\n    function g() {}\n}\n"));
+conferir('.php: include no lugar de implode', ['2: syntax error, unexpected token ","'], $erros("<?php\nreturn include(', ', \$c);\n"));
 conferir('.php: chave aberta', ["4: Unclosed '{' on line 2"], $erros("<?php\nif (1) {\n    echo 1;\n"));
 conferir('.php: erro some ao corrigir', [], $erros("<?php\n\$a = 1;\n\$b = 2;\n"));
 conferir('.php: tipos não são conferidos', [], $erros("<?php\nfunction f(int \$x) {}\nf([]); (new NaoExiste)->nada();\n"));
