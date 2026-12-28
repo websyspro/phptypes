@@ -293,8 +293,8 @@ final class Escopo
 
         foreach ($this->tokens as $i => $t) {
             $anterior = $this->tokens[$i - 1] ?? null;
-            if ($anterior?->is([T_FUNCTION, T_DOUBLE_COLON])) {
-                continue; // method chamado "fn" ou "class", e Foo::class
+            if ($anterior?->is([T_FUNCTION, T_DOUBLE_COLON, T_USE])) {
+                continue; // method chamado "fn" ou "class", Foo::class e "use function count"
             }
             if ($t->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM])) {
                 $this->mapearClasse($i);

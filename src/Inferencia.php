@@ -419,7 +419,8 @@ final class Inferencia
         $chave = "$nome $limite $e";
         if (!isset($this->calculadas[$chave])) {
             $this->calculadas[$chave] = 'mixed';
-            $tipo = $this->escopo->escopos[$e]['tipo'] === 'classe' ? '' : $this->declarada($nome, $limite, $e);
+            $tipo = $this->escopo->escopos[$e]['tipo'] === 'classe' && $nome !== '$this' // nos hooks, "get" e "set"
+                ? '' : $this->declarada($nome, $limite, $e);
             $this->calculadas[$chave] = $tipo ?: $this->atribuida($nome, $limite, $e);
         }
 

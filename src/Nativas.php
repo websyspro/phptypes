@@ -65,6 +65,8 @@ final class Nativas
             'ate' => 0,
             'enum' => false, // name, value e cases() já vêm da reflexão
             'trait' => false,
+            'interface' => $r->isInterface(),
+            'modificadores' => $r->isInterface() ? '' : implode(' ', Reflection::getModifierNames($r->getModifiers())),
             'dinamica' => $r->getName() === 'stdClass'
                 || !in_array($r->getExtensionName(), self::PROPRIEDADES_CONFIAVEIS, true),
             'externa' => true,
@@ -84,7 +86,23 @@ final class Nativas
         return [
             'nome' => '$' . $p->getName(), 'tipo' => $tipo, 'nativo' => $tipo,
             'ref' => $p->isPassedByReference(), 'variadico' => $p->isVariadic(),
-        ];
+        ] + self::padrao($p);
+    }
+
+    /** @return array{padrao?: string} */
+    public static function padrao(ReflectionParameter $p): array
+    {
+        if (!$p->isDefaultValueAvailable()) {
+            return $p->isOptional() && !$p->isVariadic() ? ['padrao' => '…'] : [];
+        }
+        $valor = $p->getDefaultValue();
+
+        return ['padrao' => $p->isDefaultValueConstant() ? $p->getDefaultValueConstantName() : match (true) {
+            is_array($valor) => $valor === [] ? '[]' : '[…]',
+            $valor === null, is_bool($valor), is_float($valor) => json_encode($valor),
+            is_scalar($valor) => var_export($valor, true),
+            default => '…',
+        }];
     }
 
     private static function acesso(ReflectionMethod|ReflectionProperty $m): array

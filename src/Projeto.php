@@ -192,12 +192,13 @@ final class Projeto
         $externa = $this->externo($chave);
         foreach ($declaracoes->classes as $nome => $classe) {
             $classe['externa'] = $externa;
+            $classe['arquivo'] = $caminho;
             if (!str_contains($nome, '@')) {
                 $this->classes[strtolower($nome)][$chave] = $classe;
             }
         }
         foreach ($declaracoes->funcoes as $nome => $funcao) {
-            $this->funcoes[strtolower($nome)] = $funcao + ['externa' => $externa];
+            $this->funcoes[strtolower($nome)] = $funcao + ['externa' => $externa, 'arquivo' => $caminho];
         }
 
         return $mudou;
@@ -324,7 +325,7 @@ final class Projeto
 
     /**
      * Membros da classe, com os herdados. O primeiro encontrado vale.
-     * @return array<string, array> "especie nome" => membro, com "dona" (classe que declara)
+     * @return array<string, array> "especie nome" => membro, com "dona" (de quem o membro é) e "origem" (onde está escrito: em um trait, é ele)
      */
     public function membros(string $nome, Declaracoes $aqui): array
     {
@@ -341,7 +342,7 @@ final class Projeto
             foreach ($classe['membros'] as $m) {
                 $grupo = $m['especie'] === 'caso' ? 'constante' : $m['especie'];
                 $chave = $grupo . ' ' . ($grupo === 'metodo' ? strtolower($m['nome']) : $m['nome']);
-                $achados[$chave] ??= $m + ['dona' => $dona];
+                $achados[$chave] ??= $m + ['dona' => $dona, 'origem' => $classe['nome']];
             }
             foreach ($classe['traits'] as $trait) {
                 $visitar($trait, $dona); // os membros do trait passam a ser de quem usa

@@ -14,6 +14,8 @@ final class Servidor
     /** especie do membro => tipo de item no editor */
     private const ITENS = ['metodo' => 2, 'propriedade' => 10, 'caso' => 20, 'constante' => 21];
     private const TEXTO_COM_CURSOR = 2;
+    /** Segundos por pedido de usos: o editor pede o resto depois, e as sugestões não esperam. */
+    private const TEMPO_DOS_USOS = 0.15;
 
     /** @var array<string, string> uri => texto atual, mesmo sem salvar */
     private array $documentos = [];
@@ -21,6 +23,8 @@ final class Servidor
     private Projeto $projeto;
     /** @var string[] pastas a ler depois de iniciar */
     private array $pastas = [];
+    /** Só existe depois do primeiro pedido. */
+    private ?Usos $usos = null;
 
     /**
      * @param resource $entrada
@@ -71,6 +75,9 @@ final class Servidor
                     'capabilities' => [
                         'textDocumentSync' => 1, // o editor manda o texto inteiro a cada mudança
                         'completionProvider' => ['triggerCharacters' => ['$', '>', ':', '\\', '/', "'", '"']],
+                        'hoverProvider' => true,
+                        'referencesProvider' => true,
+                        'definitionProvider' => true,
                         'renameProvider' => ['prepareProvider' => true],
                         'workspace' => ['fileOperations' => ['willRename' => [
                             'filters' => [['pattern' => ['glob' => '**/*.{tphp,php}', 'matches' => 'file']]],
@@ -90,8 +97,10 @@ final class Servidor
                     $caminho = self::caminho($mudanca['uri']);
                     if ($caminho !== null && !isset($this->documentos[$mudanca['uri']])) {
                         $this->projeto->lerArquivo($caminho);
+                        $this->anotarUsosDoDisco($caminho);
                     }
                 }
+                $this->usos?->mudaramAsDeclaracoes();
                 $this->diagnosticarAbertos();
 
                 return null;
@@ -113,8 +122,10 @@ final class Servidor
                 $caminho = self::caminho($uri);
                 if ($caminho === null) {
                     $this->projeto->remover($uri);
+                    $this->usos?->remover($uri);
                 } else {
                     $this->projeto->lerArquivo($caminho);
+                    $this->anotarUsosDoDisco($caminho);
                 }
                 $this->publicar($uri, []);
 
@@ -125,6 +136,14 @@ final class Servidor
                     $p['position'],
                     $p['context']['triggerCharacter'] ?? '',
                 );
+            case 'textDocument/hover':
+                return $this->explicar($p['textDocument']['uri'], $p['position']);
+            case 'textDocument/definition':
+                return $this->declaracao($p['textDocument']['uri'], $p['position']);
+            case 'textDocument/references':
+                return $this->referencias($p['textDocument']['uri'], $p['position']);
+            case 'tphp/usos': // não é do LSP: o codeLens de lá não deixa responder em partes
+                return $this->contarUsos($p['textDocument']['uri']);
             case 'textDocument/prepareRename':
                 [$r, $texto] = $this->classeEm($p['textDocument']['uri'], $p['position']);
 
@@ -153,8 +172,10 @@ final class Servidor
         }
         $escopo = new Escopo($texto);
         $mudou = $this->projeto->atualizar(self::caminho($uri) ?? $uri, new Declaracoes($escopo));
+        $this->usos?->mudou($this->chaveDe($uri), $uri, $texto);
         $this->diagnosticar($uri, $escopo);
         if ($mudou) {
+            $this->usos?->mudaramAsDeclaracoes();
             $this->diagnosticarAbertos($uri); // os outros arquivos podem usar o que mudou aqui
         }
     }
@@ -324,6 +345,135 @@ final class Servidor
 
             return array_diff_key($i, ['de' => 0, 'ate' => 0, 'newText' => 0, 'edicoes' => 0]);
         }, $itens);
+    }
+
+    // ---------------------------------------------------- assinatura e referências
+
+    private function explicar(string $uri, array $posicao): ?array
+    {
+        $texto = $this->documentos[$uri] ?? '';
+        $s = (new Simbolos($texto, $this->projeto))->em($this->paraByte($texto, $posicao));
+
+        return $s === null ? null : [
+            'contents' => [
+                'kind' => 'markdown',
+                'value' => implode("\n\n", array_map(fn (string $c) => "```php\n$c\n```", Simbolos::explicar($s))),
+            ],
+            'range' => $this->intervalo($texto, $s['de'], $s['ate']),
+        ];
+    }
+
+    /** @return ?array{uri: string, range: array} null também quando o cursor já está na declaração */
+    private function declaracao(string $uri, array $posicao): ?array
+    {
+        $texto = $this->documentos[$uri] ?? '';
+        $aqui = new Simbolos($texto, $this->projeto);
+        $s = $aqui->em($this->paraByte($texto, $posicao));
+        $onde = $s === null ? null : $aqui->declaracaoDe($s);
+        if ($onde === null) {
+            return null;
+        }
+        // Um arquivo aberto que ainda não foi salvo é conhecido pelo endereço.
+        $destino = $onde['arquivo'] === null ? $uri : (str_contains($onde['arquivo'], '://') ? $onde['arquivo'] : self::uri($onde['arquivo']));
+        $doDestino = $this->textoDe($destino);
+        $la = $doDestino === null ? null : new Simbolos($doDestino, $this->projeto);
+        $lugar = $la?->lugarDe($onde['alvo']) ?? ($onde['classe'] === null ? null : $la?->lugarDe($onde['classe']));
+        if ($lugar === null || ($this->chaveDe($destino) === $this->chaveDe($uri) && $lugar['de'] === $s['de'])) {
+            return null;
+        }
+
+        return ['uri' => $destino, 'range' => $this->intervalo($doDestino, $lugar['de'], $lugar['ate'])];
+    }
+
+    /** @return array{itens: list<array{range: array, total: int, possiveis: int}>, completo: bool} */
+    private function contarUsos(string $uri): array
+    {
+        $ate = microtime(true) + self::TEMPO_DOS_USOS;
+        // Em um pacote, falta contar o que ele mesmo usa.
+        if (!isset($this->documentos[$uri]) || self::ehGerado($uri) || str_contains($uri, '/vendor/')) {
+            return ['itens' => [], 'completo' => true];
+        }
+        $texto = $this->documentos[$uri];
+        $declarados = (new Simbolos($texto, $this->projeto))->declarados();
+        if (!$this->usos()->preparar(array_column($declarados, 'alvo'), $ate)) {
+            return ['itens' => [], 'completo' => false];
+        }
+
+        return ['completo' => true, 'itens' => array_map(function (array $d) use ($texto): array {
+            $usos = $this->usos()->de($d['alvo']);
+            $possiveis = count(array_filter(array_column($usos, 'possivel')));
+
+            return ['range' => $this->intervalo($texto, $d['de'], $d['ate']), 'total' => count($usos) - $possiveis, 'possiveis' => $possiveis];
+        }, $declarados)];
+    }
+
+    /** @return list<array{uri: string, range: array, trecho: string, possivel: bool}> */
+    private function referencias(string $uri, array $posicao): array
+    {
+        $texto = $this->documentos[$uri] ?? '';
+        $byte = $this->paraByte($texto, $posicao);
+        $alvo = null;
+        foreach ((new Simbolos($texto, $this->projeto))->declarados() as $d) {
+            $alvo = $byte >= $d['de'] && $byte <= $d['ate'] ? $d['alvo'] : $alvo;
+        }
+        if ($alvo === null) {
+            return [];
+        }
+        $this->usos()->preparar([$alvo], INF);
+        $usos = $this->usos()->de($alvo);
+        usort($usos, fn (array $a, array $b) => [$a['uri'], $a['de']] <=> [$b['uri'], $b['de']]);
+        $textos = [];
+
+        return array_map(function (array $u) use (&$textos): array {
+            $textos[$u['uri']] ??= $this->textoDe($u['uri']) ?? '';
+
+            $texto = $textos[$u['uri']];
+            $inicio = (int) strrpos("\n" . substr($texto, 0, $u['de']), "\n");
+
+            return [
+                'uri' => $u['uri'], 'range' => $this->intervalo($texto, $u['de'], $u['ate']),
+                'trecho' => trim(substr($texto, $inicio, strcspn($texto, "\n", $inicio))), 'possivel' => $u['possivel'],
+            ];
+        }, $usos);
+    }
+
+    private function usos(): Usos
+    {
+        if ($this->usos === null) {
+            $this->usos = new Usos($this->projeto, $this->textoDe(...));
+            foreach ($this->textos() as $chave => ['uri' => $uri, 'texto' => $texto]) {
+                $this->usos->mudou((string) $chave, $uri, $texto);
+            }
+        }
+
+        return $this->usos;
+    }
+
+    private function anotarUsosDoDisco(string $caminho): void
+    {
+        $uri = self::uri($caminho);
+        $texto = $this->usos === null ? null : $this->textoDe($uri);
+        if ($texto === null || !preg_match('/\.(tphp|php)$/i', $caminho) || self::ehGerado($uri)) {
+            $this->usos?->remover(Projeto::chave($caminho));
+        } else {
+            $this->usos->mudou(Projeto::chave($caminho), $uri, $texto);
+        }
+    }
+
+    private function chaveDe(string $uri): string
+    {
+        $caminho = self::caminho($uri);
+
+        return $caminho === null ? $uri : Projeto::chave($caminho);
+    }
+
+    /** O do editor, ou o do disco sem a marca de UTF-8 do começo, que o editor não conta. */
+    private function textoDe(string $uri): ?string
+    {
+        $caminho = self::caminho($uri);
+        $texto = $this->documentos[$uri] ?? ($caminho === null ? null : Projeto::fonte($caminho));
+
+        return $texto === null ? null : preg_replace('/^\xEF\xBB\xBF/', '', $texto);
     }
 
     // ----------------------------------------------------------- renomear classe

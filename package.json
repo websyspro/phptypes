@@ -45,6 +45,6 @@
     }
   },
   "scripts": {
-    "test": "php testes/sugestoes.php && php testes/renomear.php && php testes/servidor.php && php testes/tipos.php && php testes/incompleto.php && php testes/exemplos.php"
+    "test": "php testes/sugestoes.php && php testes/renomear.php && php testes/usos.php && php testes/servidor.php && php testes/tipos.php && php testes/incompleto.php && php testes/exemplos.php"
   }
 }

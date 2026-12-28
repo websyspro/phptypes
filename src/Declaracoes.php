@@ -7,10 +7,11 @@ declare(strict_types=1);
  *
  * Classe: nome, de/ate (bytes do corpo), pai, interfaces, traits, membros.
  * Membro: nome, especie (propriedade|metodo|constante|caso), tipo, estatico, visibilidade, parametros.
- * Parâmetro: nome, tipo (com o PHPDoc), nativo (sem ele), ref (recebe por referência), variadico.
+ * Parâmetro: nome, tipo (com o PHPDoc), nativo (sem ele), ref (recebe por referência), variadico e, se tiver, padrao.
  */
 final class Declaracoes
 {
+    private const MAIOR_VALOR = 40;
     private const VISIBILIDADE = [T_PUBLIC => 'public', T_PROTECTED => 'protected', T_PRIVATE => 'private'];
 
     /** @var array<string, array> nome completo => classe */
@@ -199,6 +200,7 @@ final class Declaracoes
             'interface' => $this->tokens[$s['inicio']]->is(T_INTERFACE),
             'abstrata' => ($this->tokens[$s['inicio'] - 1] ?? null)?->is(T_ABSTRACT)
                 || ($this->tokens[$s['inicio'] - 2] ?? null)?->is(T_ABSTRACT),
+            'modificadores' => $this->modificadoresDe($s['inicio']),
             'dinamica' => $this->ehDinamica($s['inicio']), 'mixins' => [], 'inicio' => $s['inicio'],
             'externa' => false, 'nativa' => false,
             'pais' => [], 'interfaces' => [], 'traits' => [], 'membros' => [],
@@ -219,6 +221,17 @@ final class Declaracoes
         $classe['corpo'] = $i;
 
         return $classe;
+    }
+
+    /** Como "final readonly". */
+    private function modificadoresDe(int $inicio): string
+    {
+        $achados = [];
+        for ($i = $inicio - 1; $i >= 0 && $this->tokens[$i]->is([T_FINAL, T_ABSTRACT, T_READONLY]); $i--) {
+            array_unshift($achados, strtolower($this->tokens[$i]->text));
+        }
+
+        return implode(' ', $achados);
     }
 
     /** A classe avisa que tem membros além dos declarados? */
@@ -307,7 +320,14 @@ final class Declaracoes
                         'especie' => 'propriedade',
                         'tipo' => $this->resolver($tipo, $pos),
                     ] + $atual;
-                    $i = $this->fimDaInstrucao($i, $fim);
+                    $ate = $this->fimDaInstrucao($i, $fim);
+                    for ($k = $i; $k < $ate; $k = ($this->escopo->par[$k] ?? $k) + 1) {
+                        if ($this->escopo->eh($k, ',') && ($this->tokens[$k + 1] ?? null)?->is(T_VARIABLE)) { // $a, $b
+                            $tipo = $this->resolver($this->escopo->tipoDeclarado($k + 1), $pos);
+                            $membros[] = ['nome' => substr($this->tokens[$k + 1]->text, 1), 'tipo' => $tipo ?: end($membros)['tipo']] + end($membros);
+                        }
+                    }
+                    $i = $ate;
                 } elseif ($i < $fim && !$this->escopo->eh($i, ';')) {
                     $i--; // propriedade incompleta: o próximo membro começa aqui
                 }
@@ -418,8 +438,8 @@ final class Declaracoes
         if (isset($this->tokens[$i]) && $this->tokens[$i]->text === '&') {
             $i++;
         }
-        if (!isset($this->tokens[$i]) || !$this->tokens[$i]->is(T_STRING)) {
-            return; // closure
+        if (!isset($this->tokens[$i]) || !$this->tokens[$i]->is(T_STRING) || !$this->escopo->eh($i + 1, '(')) {
+            return; // closure ou código incompleto
         }
         $this->funcoes[$this->contextoEm($this->tokens[$inicio]->pos)['ns'] . '\\' . $this->tokens[$i]->text] = [
             'tipo' => $this->retornoDe($inicio),
@@ -459,11 +479,16 @@ final class Declaracoes
                     'variadico' => $variadico,
                 ];
                 // Até a vírgula: só o valor padrão, se houver.
+                $padrao = null;
                 for (; $k < $fecha && !$this->escopo->eh($k, ','); $k = ($this->escopo->par[$k] ?? $k) + 1) {
+                    $padrao ??= $this->escopo->eh($k, '=') ? $k + 1 : null;
                     if ($this->escopo->eh($k, '=') && strtolower($this->tokens[$k + 1]->text ?? '') === 'null') {
                         $parametro['tipo'] .= $parametro['tipo'] === '' ? '' : '|null';
                         $parametro['nativo'] .= $parametro['nativo'] === '' ? '' : '|null';
                     }
+                }
+                if ($padrao !== null) {
+                    $parametro['padrao'] = $this->valorCurto($padrao, min($k, $fecha));
                 }
                 $parametros[] = $parametro;
             } elseif ($t->is(['[', '{', T_ATTRIBUTE])) {
@@ -472,6 +497,16 @@ final class Declaracoes
         }
 
         return $parametros;
+    }
+
+    /** O texto de um valor padrão; os compridos viram reticências. */
+    private function valorCurto(int $de, int $ate): string
+    {
+        $tokens = array_slice($this->tokens, $de, $ate - $de);
+        $texto = implode('', array_column($tokens, 'text'));
+        $complicado = array_filter($tokens, fn (PhpToken $t) => $t->is([T_NEW, T_FN, T_FUNCTION])) !== [];
+
+        return $complicado || strlen($texto) > self::MAIOR_VALOR ? '…' : $texto;
     }
 
     private function membrosDeEnum(): array

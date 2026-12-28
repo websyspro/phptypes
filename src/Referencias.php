@@ -11,7 +11,7 @@ final class NomeRecusado extends Exception
  * Acha todos os lugares de um arquivo que citam uma classe pelo nome.
  *
  * Referência: de/ate (bytes do último pedaço do nome), texto (esse pedaço), classe (nome completo)
- * e local (o nome curto que ela ocupa no arquivo, ou null em nomes com barra e no PHPDoc).
+ * declara (é a declaração dela), importa (está em um use) e local (o nome curto que ela ocupa no arquivo, ou null em nomes com barra e no PHPDoc).
  */
 final class Referencias
 {
@@ -34,7 +34,7 @@ final class Referencias
         'throw', 'trait', 'true', 'try', 'unset', 'use', 'var', 'void', 'while', 'xor', 'yield',
     ];
 
-    /** @var list<array{de: int, ate: int, texto: string, classe: string, local: ?string}> */
+    /** @var list<array{de: int, ate: int, texto: string, classe: string, declara: bool, importa: bool, local: ?string}> */
     public array $lista = [];
     public readonly Declaracoes $declaracoes;
     private readonly Escopo $escopo;
@@ -52,7 +52,7 @@ final class Referencias
             if ($t->is(T_USE) && $this->escopo->escopoEm($t->pos) === 0) {
                 $i = $this->lerUse($i + 1);
             } elseif ($t->is(self::NOMES) && ($this->ehDeclaracao($i) || $this->ehClasse($i))) {
-                $this->anotar($t->pos, $t->text, $this->declaracoes->nomeCompleto($t->text, $t->pos));
+                $this->anotar($t->pos, $t->text, $this->declaracoes->nomeCompleto($t->text, $t->pos), declara: $this->ehDeclaracao($i));
             }
         }
         $this->lerDocs();
@@ -108,12 +108,13 @@ final class Referencias
         return $trocas;
     }
 
-    private function anotar(int $pos, string $nome, string $classe, string|false|null $local = false): void
+    private function anotar(int $pos, string $nome, string $classe, string|false|null $local = false, bool $declara = false, bool $importa = false): void
     {
         $texto = self::curto("\\$nome");
         $ate = $pos + strlen($nome);
         $this->lista[] = [
             'de' => $ate - strlen($texto), 'ate' => $ate, 'texto' => $texto, 'classe' => $classe,
+            'declara' => $declara, 'importa' => $importa,
             'local' => $local === false ? (str_contains($nome, '\\') ? null : $nome) : $local,
         ];
     }
@@ -174,9 +175,9 @@ final class Referencias
         $guardar = function () use (&$prefixo, &$nome, &$apelido, &$outraCoisa, &$grupoDeOutraCoisa): void {
             if ($nome !== null && !$outraCoisa && !$grupoDeOutraCoisa) {
                 $classe = '\\' . ltrim($prefixo . $nome->text, '\\');
-                $this->anotar($nome->pos, $nome->text, $classe, $apelido === null ? self::curto($classe) : null);
+                $this->anotar($nome->pos, $nome->text, $classe, $apelido === null ? self::curto($classe) : null, importa: true);
                 if ($apelido !== null) {
-                    $this->anotar($apelido->pos, $apelido->text, $classe);
+                    $this->anotar($apelido->pos, $apelido->text, $classe, importa: true);
                 }
             }
             $nome = $apelido = null;
