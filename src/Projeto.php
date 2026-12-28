@@ -47,10 +47,10 @@ final class Projeto
     }
 
     /**
-     * Os .php e .tphp da pasta, sem vendor, node_modules e pastas ocultas.
+     * Os .php e .tphp da pasta, ou os das extensões pedidas, sem vendor, node_modules e pastas ocultas.
      * @return Generator<string>
      */
-    public function percorrer(string $pasta, bool $comSubpastas = true): Generator
+    public function percorrer(string $pasta, bool $comSubpastas = true, string $extensoes = 'tphp|php'): Generator
     {
         $filtro = new RecursiveCallbackFilterIterator(
             new RecursiveDirectoryIterator($pasta, FilesystemIterator::SKIP_DOTS),
@@ -73,7 +73,7 @@ final class Projeto
         );
         $arquivos->setMaxDepth($comSubpastas ? -1 : 0);
         foreach ($arquivos as $arquivo) {
-            if (preg_match('/\.(tphp|php)$/i', $arquivo->getFilename())) {
+            if (preg_match("/\\.($extensoes)$/i", $arquivo->getFilename())) {
                 yield $arquivo->getPathname();
             }
         }
@@ -129,8 +129,7 @@ final class Projeto
             $this->remover(substr($caminho, 0, -4) . 'php');
         }
         // O .php ao lado de um .tphp é o resultado da compilação: vale o original.
-        $gerado = str_ends_with(strtolower($caminho), '.php') && is_file(substr($caminho, 0, -3) . 'tphp');
-        if (!$gerado && is_file($caminho) && filesize($caminho) <= self::TAMANHO_MAXIMO) {
+        if (!Fonte::ehGerado($caminho) && is_file($caminho) && filesize($caminho) <= self::TAMANHO_MAXIMO) {
             $fonte = file_get_contents($caminho);
             if ($fonte !== false) {
                 $this->anotar($caminho, $fonte);

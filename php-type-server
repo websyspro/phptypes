@@ -15,7 +15,7 @@ ini_set('html_errors', '0');
 
 ini_set('memory_limit', '1G');
 
-foreach (['Setas', 'Compilador', 'Sintaxe', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Referencias', 'Sugestoes', 'Simbolos', 'Usos', 'Servidor'] as $classe) {
+foreach (['Fonte', 'Setas', 'Compilador', 'Sintaxe', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Referencias', 'Sugestoes', 'Simbolos', 'Usos', 'Servidor'] as $classe) {
     require __DIR__ . "/src/$classe.php";
 }
 

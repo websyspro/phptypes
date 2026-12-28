@@ -20,7 +20,7 @@ if (!isset($argv[1])) {
     exit(max($codigos));
 }
 
-foreach (['Setas', 'Compilador', 'Sintaxe', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Referencias', 'Sugestoes', 'Servidor'] as $classe) {
+foreach (['Fonte', 'Setas', 'Compilador', 'Sintaxe', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Referencias', 'Sugestoes', 'Servidor'] as $classe) {
     require dirname(__DIR__) . "/src/$classe.php";
 }
 set_error_handler(function (int $_, string $mensagem, string $arquivo, int $linha): never {

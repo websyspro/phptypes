@@ -41,8 +41,9 @@ final class Dist
     public function gravar(array $gerados): int
     {
         $antes = $this->registro();
-        [$pastas, $arquivos] = $this->percorrer();
+        [$pastas, $todos] = $this->percorrer();
         $nomes = array_map(fn (string $c) => self::relativo($this->pasta, $c), array_keys($gerados));
+        $arquivos = array_diff($todos, $nomes); // o que tem tipos entra compilado
         $agora = [...$arquivos, ...$nomes];
 
         self::criarPasta($this->pasta);
@@ -82,7 +83,7 @@ final class Dist
             $nome = self::relativo($this->projeto, $f->getPathname());
             if ($f->isDir()) {
                 $pastas[] = $nome;
-            } elseif (!preg_match('/\.tphp$/i', $nome) && !self::ehGerado($f->getPathname())) {
+            } elseif (!preg_match('/\.tphp$/i', $nome) && !Fonte::ehGerado($f->getPathname())) {
                 $arquivos[] = $nome;
             }
         }
@@ -93,18 +94,13 @@ final class Dist
     private function vai(SplFileInfo $f): bool
     {
         $nome = $f->getFilename();
-        if (in_array($f->getPathname(), [$this->pasta, $this->projeto . DIRECTORY_SEPARATOR . 'tphp.json'], true) || ($f->isLink() && $f->isDir())) {
+        $daRaiz = array_map(fn (string $n) => $this->projeto . DIRECTORY_SEPARATOR . $n, ['dist', Fonte::CONFIGURACAO, 'tphp.json']);
+        if (in_array($f->getPathname(), $daRaiz, true) || ($f->isLink() && $f->isDir())) {
             return false;
         }
 
         return !in_array($nome, self::FORA, true) && !preg_match(self::SEGREDO, $nome)
             && ($nome[0] !== '.' || in_array($nome, self::OCULTOS_QUE_VAO, true));
-    }
-
-    /** Um .php que saiu do .tphp ao lado. */
-    private static function ehGerado(string $caminho): bool
-    {
-        return preg_match('/\.php$/i', $caminho) && is_file(substr($caminho, 0, -3) . 'tphp');
     }
 
     /** @return string[] */

@@ -307,6 +307,24 @@ conferir('troca o prefixo digitado', [10, 13], [
     $item['textEdit']['range']['end']['character'],
 ]);
 
+// Com "tipos" no phptypes.json, o .php segue as regras dos tipos; sem ele, só as do PHP.
+$uriDoPhp = "$uriDaPasta/pagina.php";
+$errosDoPhp = fn (): array => array_column(receber()['params']['diagnostics'], 'message');
+$comAviso = function (string $json) use ($pasta, $uriDaPasta, $uriDoPhp): array {
+    file_put_contents("$pasta/phptypes.json", $json);
+    enviar(['method' => 'workspace/didChangeWatchedFiles', 'params' => ['changes' => [['uri' => "$uriDaPasta/phptypes.json", 'type' => 2]]]]);
+    do {
+        $r = receber()['params'];
+    } while ($r['uri'] !== $uriDoPhp);
+
+    return array_column($r['diagnostics'], 'message');
+};
+enviar(['method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uriDoPhp, 'text' => "<?php\n\$n: int = 'x';"]]]);
+conferir('.php sem o phptypes.json', 1, count($errosDoPhp()));
+conferir('.php com tipos', ['esperado int, recebido string'], array_map(fn ($m) => preg_replace('/^.*?: /', '', $m), $comAviso('{"tipos": true}')));
+conferir('.php sem tipos de novo', true, !str_contains(implode('', $comAviso('{"tipos": false}')), 'esperado int'));
+unlink("$pasta/phptypes.json");
+
 enviar(['id' => 2, 'method' => 'foo/bar']);
 conferir('método desconhecido', -32601, receber()['error']['code']);
 enviar(['id' => 3, 'method' => 'shutdown']);

@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-foreach (['Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem'] as $classe) {
+foreach (['Fonte', 'Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem'] as $classe) {
     require dirname(__DIR__) . "/src/$classe.php";
 }
 set_error_handler(function (int $_, string $mensagem, string $arquivo, int $linha): never {

@@ -2,12 +2,13 @@
 <?php
 
 /**
- * tphp: compila PHP tipado (.tphp) para PHP vanilla (.php).
+ * PHP Types: compila PHP com tipos para PHP comum.
  *
- * Uso: php php-type <arquivo.tphp> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]
+ * Uso: php php-type <arquivo> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]
  *      php php-type <pasta> [--ignorar-tipos] [--saida=<pasta>]
  *      php php-type --build [pasta] [--ignorar-tipos]
  *
+ * Em uma pasta, compila os .tphp e, se o phptypes.json dela tem "tipos": true, também os .php e o PHP dos .html.
  * Com erro de sintaxe ou de tipo, mostra os erros, não gera nada e sai com código 1.
  * --ignorar-tipos gera mesmo com erros de tipo.
  * --projeto diz de onde ler as outras classes; sem ele, vale a pasta mais próxima com composer.json.
@@ -17,11 +18,11 @@
 
 declare(strict_types=1);
 
-foreach (['Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Dist'] as $classe) {
+foreach (['Fonte', 'Setas', 'Compilador', 'Tipos', 'Escopo', 'Declaracoes', 'Nativas', 'Vendor', 'Projeto', 'Inferencia', 'Checagem', 'Dist'] as $classe) {
     require __DIR__ . "/src/$classe.php";
 }
 
-const USO = 'Uso: php php-type <arquivo.tphp | pasta> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]' . PHP_EOL
+const USO = 'Uso: php php-type <arquivo | pasta> [saida.php] [--ignorar-tipos] [--projeto=<pasta>] [--saida=<pasta>]' . PHP_EOL
     . '     php php-type --build [pasta] [--ignorar-tipos]';
 
 function falhar(string $mensagem): never
@@ -30,13 +31,13 @@ function falhar(string $mensagem): never
     exit(1);
 }
 
-/** Pasta do projeto: a mais próxima com composer.json, package.json ou .git. */
+/** Pasta do projeto: a mais próxima com phptypes.json, composer.json, package.json ou .git. */
 function pastaDoProjeto(string $arquivo): ?string
 {
     // Um package.json perdido na pasta do usuário não faz dela um projeto: seriam milhares de arquivos.
     $casa = realpath((string) (getenv('USERPROFILE') ?: getenv('HOME')));
     for ($pasta = dirname($arquivo); $pasta !== $casa; $pasta = dirname($pasta)) {
-        foreach (['composer.json', 'package.json', '.git'] as $marca) {
+        foreach ([Fonte::CONFIGURACAO, 'composer.json', 'package.json', '.git'] as $marca) {
             if (file_exists("$pasta/$marca")) {
                 return $pasta;
             }
@@ -70,6 +71,9 @@ function compilar(string $entrada, ?Projeto $projeto): array
     if ($fonte === false) {
         return ['', ["Não foi possível ler: $entrada"]];
     }
+    if (!Fonte::temPhp($entrada, $fonte)) {
+        return [$fonte, []];
+    }
     try {
         $php = (new Compilador($fonte))->compilar();
     } catch (ErroDeCompilacao $e) {
@@ -92,7 +96,7 @@ function compilar(string $entrada, ?Projeto $projeto): array
 /** @param ?string $base pasta do projeto, que $destino repete; null para gerar ao lado */
 function saidaDe(string $entrada, ?string $base = null, ?string $destino = null): string
 {
-    $saida = preg_replace('/\.[^.\/\\\\]+$/', '', $entrada) . '.php';
+    $saida = Fonte::saida($entrada);
 
     return $destino === null ? $saida : $destino . DIRECTORY_SEPARATOR . ltrim(substr($saida, strlen($base)), '\\/');
 }
@@ -149,18 +153,27 @@ if (is_dir($entrada)) {
     $base = realpath($entrada);
     $projeto = new Projeto();
     $projeto->lerPasta(realpath($entrada));
+    $comTipos = Fonte::comTipos($base);
+    if ($comTipos && $destino === null) {
+        falhar('Neste projeto, os .php são o código com tipos. Diga onde pôr os gerados: use --build ou --saida=<pasta>.');
+    }
     $arquivos = array_filter(
-        iterator_to_array($projeto->percorrer(realpath($entrada)), false),
-        fn (string $a) => str_ends_with(strtolower($a), '.tphp'),
+        iterator_to_array($projeto->percorrer($base, extensoes: 'tphp|php|html?'), false),
+        fn (string $a) => Fonte::compila($a, $comTipos),
     );
     $saidas = array_combine($arquivos, array_map(fn (string $a) => saidaDe($a, $base, $destino), $arquivos));
+    foreach ($saidas as $arquivo => $saida) {
+        if (realpath($saida) === $arquivo) {
+            falhar('A saída seria a própria pasta do projeto. Use --build ou outra pasta em --saida.');
+        }
+    }
 } elseif (is_file($entrada)) {
     if ($destino !== null && ($pastaDada === null || !str_starts_with(realpath($entrada), $pastaDada . DIRECTORY_SEPARATOR))) {
         falhar('Com --saida, diga a pasta do projeto em que o arquivo está: --projeto=<pasta>.');
     }
     $saidas = [$entrada => $argumentos[1] ?? ($destino === null ? saidaDe($entrada) : saidaDe(realpath($entrada), $pastaDada, $destino))];
     if (realpath($saidas[$entrada]) === realpath($entrada)) {
-        falhar('A saída seria o próprio arquivo de entrada. Use a extensão .tphp ou informe outra saída.');
+        falhar('A saída seria o próprio arquivo de entrada. Informe outra saída, ou use --projeto=<pasta> e --saida=<pasta>.');
     }
     $projeto = $ignorarTipos ? null : projetoDe(realpath($entrada), $pastaDada);
 } else {

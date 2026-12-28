@@ -189,7 +189,7 @@ final class Servidor
     private static function ehGerado(string $uri): bool
     {
         return self::ehPhp($uri)
-            && (str_contains($uri, '/.phptypes/') || Projeto::daIde((string) self::caminho($uri)) || is_file(substr((string) self::caminho($uri), 0, -3) . 'tphp'));
+            && (str_contains($uri, '/.phptypes/') || Projeto::daIde((string) self::caminho($uri)) || Fonte::ehGerado((string) self::caminho($uri)));
     }
 
     private function diagnosticarAbertos(?string $menos = null): void
@@ -232,7 +232,7 @@ final class Servidor
     /** @return array[] erros de tipo; o de sintaxe sai como ErroDeCompilacao */
     private function conferir(string $uri, string $texto, Escopo $escopo): array
     {
-        if (self::ehPhp($uri)) {
+        if (self::ehPhp($uri) && !Fonte::doProjetoComTipos((string) self::caminho($uri))) {
             Sintaxe::conferir($texto); // PHP comum não segue as regras de tipo do tphp
 
             return [];
@@ -586,7 +586,7 @@ final class Servidor
         }
         foreach (array_filter($this->pastas) as $pasta) {
             foreach ((new Projeto())->percorrer($pasta) as $caminho) {
-                $gerado = str_ends_with(strtolower($caminho), '.php') && is_file(substr($caminho, 0, -3) . 'tphp');
+                $gerado = Fonte::ehGerado($caminho);
                 $chave = Projeto::chave($caminho);
                 if (!$gerado && !isset($textos[$chave])) {
                     $texto = Projeto::fonte($caminho);
